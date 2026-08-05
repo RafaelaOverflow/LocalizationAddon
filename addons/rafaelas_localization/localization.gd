@@ -1,6 +1,8 @@
 extends Node
 class_name Localization
 
+#WARNING: MOST OF THESE COMMENTS WERE WRITTEN DURING THE INITIAL VERSION OF THE ADDON AND MAY BE OUTDATED	
+
 # no static signals, so I have to do this:
 class Updater:
 	signal update()
@@ -11,21 +13,25 @@ static func emit_update() -> void:updater.update.emit()
 # (so you can automatically update labels,buttons, etc whenever the language changes)
 
 #you can change these if you want, I would recommend keeping the OPEN and CLOSE the same length
-static var OPEN := "{{"
-static var OPENL := 2 # I have these l variables, because I assume it would be more performant than to call .lenght() every time
+static var OPEN : String = "{{"
+static var OPENL : int = 2 # I have these l variables, because I assume it would be more performant than to call .lenght() every time
 static func set_open(open:String) -> void:
 	OPEN = open
 	OPENL = open.length()
-static var CLOSE := "}}"
-static var CLOSEL := 2 
+static var CLOSE : String = "}}"
+static var CLOSEL : int = 2 
 static func set_close(close:String) -> void:
 	CLOSE = close
 	CLOSEL = close.length()
-static var SPLIT := "::"
-static var SPLITL := 2
+static var SPLIT : String = "::"
+static var SPLITL : int= 2
 static func set_split(split:String) -> void:
 	SPLIT = split
 	SPLITL = split.length()
+
+static var USE_FALLBACK_SYSTEM = false
+static var FALLBACK_LANGUAGE_ID = ""
+static var CSV_IGNORE_EMPTY = true
 
 static func load_dict(base : Dictionary, delta : Dictionary) -> Dictionary:
 	for key in delta.keys():
@@ -66,22 +72,20 @@ static func load_csv(lid,string:String):
 	if !lid in top: return {}
 	var p = top.find(lid)
 	for line in arr:
-		if line.size() == 1: continue
+		if line.size() == 1 or (CSV_IGNORE_EMPTY and line[p].is_empty()): continue
 		recursive_set(line[0],d,line[p])
 	return d
 
 static var loc_data := {}
 # you can set loc_data manually if you want,
 # but there's this function here below where you can just inform the folders you localization files are located 
-# and it will do it for you!
-# It assumes you are using the JSON format for you localization files.
-# you can change where it gets the id (with id_key) and the localization data (with loc_key)
-# like if your localization files look like the following
-# {"info":{"language_id":"[LANGUAGE ID HERE]"},"data":{}}
-# you could call Localization.load_localization(lid,folders,"info.language_id","data")
-# btw reminder to when exporting to make sure .json files get included in the export (if you are using .json files)
+# and it will do it for you! (works with JSON and CSV files)
 static func load_localization(lid : String,folders:=["res://localization/"],id_key:="id",loc_key:="loc") -> void: #lid = localization id / language id
 	loc_data.clear()
+	if USE_FALLBACK_SYSTEM and lid != FALLBACK_LANGUAGE_ID: _load_localization(FALLBACK_LANGUAGE_ID,folders,id_key,loc_key)
+	_load_localization(lid,folders,id_key,loc_key)
+	emit_update()
+static func _load_localization(lid : String,folders:=["res://localization/"],id_key:="id",loc_key:="loc") -> void: #lid = localization id / language id
 	for folder in folders:
 		for f in DirAccess.get_files_at(folder):
 			f = folder + f
@@ -94,7 +98,6 @@ static func load_localization(lid : String,folders:=["res://localization/"],id_k
 					else: load_dict(loc_data,recursive_get(loc_key,d))
 			elif f.ends_with(".csv"):
 				load_dict(loc_data,load_csv(lid,FileAccess.get_file_as_string(f)))
-	emit_update()
 
 #returns available localizatons in a {id:name} format
 #example:
@@ -102,14 +105,14 @@ static func load_localization(lid : String,folders:=["res://localization/"],id_k
 # "en":"English",
 # "pt":"Português",
 # }
-#by default assumes {"id":"en","name":"English"} format
+#by default assumes {"id":"en","name":"English"} format in JSON or 
 #if you localization formats is like that, all you have to do is
 #get_available_localizations(array of folders containing localization)
 #or just get_available_localizations() if your localizations are all located at res://localization/
 #if your format is something like {"data":{"language_id":"en","language_name":"English"}}
 #then you would have to call:
 #get_available_localizations(localization folders array,"data.language_id","data.language_name")
-static func get_available_localizations(folders:=["res://localization/"],id_key:="id",name_key:="name") -> Dictionary:
+static func get_available_localizations(folders:Array[String]=["res://localization/"],id_key:String="id",name_key:String="name") -> Dictionary:
 	var r = {}
 	for folder in folders:
 		for f in DirAccess.get_files_at(folder):
@@ -128,7 +131,7 @@ static func get_available_localizations(folders:=["res://localization/"],id_key:
 				var lines = FileAccess.get_file_as_string(f).split("\n")
 				var name_line = null
 				for line in lines:
-					if line.begins_with("NAME"):
+					if line.replace('"',"").begins_with(name_key):
 						name_line = csv_line(line)
 						break
 				if name_line == null: continue
@@ -244,7 +247,7 @@ static func maybe_get(value,dict:Dictionary,default=value):
 	if value.begins_with("$"): return recursive_get(value.trim_prefix("$"),dict)
 	if value.begins_with(OPEN): return Localization.process_text(value,dict)
 	for m in mget:
-		if value.begins_with(m[0]): return m[1].call(value.trim_prefix(),dict,default)
+		if value.begins_with(m[0]): return m[1].call(value.trim_prefix(m[0]),dict,default)
 	return default
 #here you can register custom mget functions
 #example:
@@ -267,7 +270,7 @@ static func process_text(text : String, args : Dictionary) -> String:
 		if leng == -1: break
 		var code = text.substr(start,leng)
 		var value = from_code(code,args)
-		text = text.replace(text.substr(start-OPENL,leng+4),str(value))
+		text = text.left(start-OPENL) + value + text.right(text.length()-(start+leng+2))
 	return text
 
 # here below are the functions that get called by the from_code function
@@ -289,25 +292,29 @@ static func process_text(text : String, args : Dictionary) -> String:
 # args is global_args + whatever you put in the args when calling the localize function
 # (you can call localize without informing the args parameter, in which case it will just be an empty dictionary)
 static var f : Dictionary[StringName,Callable]= {
-		"#" : func(post,args): # comment function
+		"#" : func(post:String,args:Dictionary): # comment function
 			return "",
-		"%" : func(post,args):
+		"%" : func(post:String,args:Dictionary):
 			var s = post_split(post)
 			var v = maybe_get(maybe_get(s[0],args),args)
 			return s[1] % v if s.size() == 2 else "%s" % v,
-		"bbcode" : func(post,args):
+		"bbcode" : func(post:String,args:Dictionary):
 			var x := post_split(post)
+			if (x[0].contains(" ") and !x[0].contains("=")) or (x[0].contains(" ") and x[0].find(" ") < x[0].find("=")):
+				var x2 = x[0].split(" ")
+				return "[%s %s]%s[/%s]" % [x2[0],maybe_get(x[0].trim_prefix(x2[0]+" "),args),x[1],x2[0]]
 			var x2 := x[0].split("=")
 			if x2.size() == 2: return "[%s=%s]%s[/%s]" % [x2[0],maybe_get(x2[1],args),x[1],x2[0]]
 			return "[%s]%s[/%s]" % [x[0],x[1],x[0]],
-		"cap" : func(post,args):
+		"cap" : func(post:String,args:Dictionary):
 			return process_text(maybe_get(post,args),args).capitalize(),
-		"compare" : func(post,args):
+		"compare" : func(post:String,args:Dictionary):
 			var c = post_split(post)
 			var v = maybe_get(c[0],args)
-			var compare = c[2].to_float() if c[2].is_valid_float() else c[2].to_int() if c[2].is_valid_int() else c[2]
+			var compare = maybe_get(c[2],args)
+			if compare is String: c[2].to_float() if c[2].is_valid_float() else c[2].to_int() if c[2].is_valid_int() else c[2]
 			var r = false
-			match c[1]:
+			match maybe_get(c[1],args):
 				">": r = v > compare
 				"<": r = v < compare
 				">=": r = v >= compare
@@ -316,26 +323,19 @@ static var f : Dictionary[StringName,Callable]= {
 				"!=": r = v != compare
 			if r: return c[3]
 			return c[4] if c.size() == 5 else "",
-		"if" : func(post,args):
+		"if" : func(post:String,args:Dictionary):
 			var x := post_split(post)
 			var i = maybe_get(maybe_get(x[0],args),args)
+			if i is String: i = i == "true"
 			if bool(i): return x[1]
 			return x[2] if x.size() == 3 else "",
-		"has" : func(post,args):
+		"has" : func(post:String,args:Dictionary):
 			var x := post_split(post)
 			if recursive_has(maybe_get(x[0],args),args): return x[1]
 			return x[2] if x.size() == 3 else "",
-		"loc" : func(post,args):
+		"loc" : func(post:String,args:Dictionary):
 			return localize(maybe_get(post,args),args),
-		"locmap" : func(post,args):
-			var s = post_split(post)
-			var v = ""
-			for a in s:
-				var last = a==s[s.size()-1]
-				v+= maybe_get(a,args)
-				if !last: v+="."
-			return localize(v,args),
-		"locarr": func(post,args):
+		"locarr": func(post:String,args:Dictionary):
 			var s = post_split(post)
 			var loc_id = s[0]
 			var g = s[1]
@@ -353,7 +353,7 @@ static var f : Dictionary[StringName,Callable]= {
 					if i != 0: t += split
 					t += localize(loc_id,{g:arr[i],"args":args})
 			return t,
-		"locdict": func(post,args):
+		"locdict": func(post:String,args:Dictionary):
 			var s = post_split(post)
 			var loc_id = s[0]
 			var dict = maybe_get(maybe_get(s[1],args),args)
@@ -368,43 +368,69 @@ static var f : Dictionary[StringName,Callable]= {
 					t += localize(loc_id,{n0:k,n1:dict[k],"args":args})
 					i+=1
 			return t,
-		"quote" : func(post,args):
+		"locmap" : func(post:String,args:Dictionary):
+			var s = post_split(post)
+			var v = ""
+			for a in s:
+				var last = a==s[s.size()-1]
+				v+= str(maybe_get(a,args))
+				if !last: v+="."
+			return localize(v,args),
+		"quote" : func(post:String,args:Dictionary):
 			return "\"%s\"" % post,
-		"random" : func(post,args):
+		"random" : func(post:String,args:Dictionary):
 			var x = Localization.post_split(post)
 			return Array(x).pick_random(),
-		"range" : func(post,args):
+		"range" : func(post:String,args:Dictionary):
 			var x := post_split(post)
 			var v = maybe_get(maybe_get(x[0],args),args)
 			x.remove_at(0)
 			for x2 in x:
 				var y = x2.split("--")
 				if y.size() == 1: return y[0]
-				if v <= y[0].to_float(): return y[1]
+				if v <= float(maybe_get(y[0],args)): return y[1]
 			return "",
-		"map" : func(post,args):
+		"repeat" : func(post:String,args:Dictionary):
+			var x := post_split(post)
+			var a = int(maybe_get(x[0],args))
+			return x[1].repeat(a),
+		"map" : func(post:String,args:Dictionary):
 			var x := post_split(post)
 			var v = maybe_get(maybe_get(x[0],args),args)
+			v = str(v)
 			x.remove_at(0)
 			for x2 in x:
 				var y = x2.split("--")
 				if y.size() == 1: return y[0]
-				if str(v) == y[0]: return y[1]
+				if v == str(maybe_get(y[0],args)): return y[1]
 			return "",
-	}
+		"arg" : func(post:String,args:Dictionary):
+			var s = Localization.post_split(post)
+			var a = s[0]
+			var v 
+			if s.size() > 2:
+				s.remove_at(0)
+				var g = s[0]
+				s.remove_at(0)
+				for i in s.size():
+					g+=Localization.maybe_get(s[i],args)
+				v = Localization.maybe_get(g,args)
+			else: v = Localization.maybe_get(s[1],args)
+			args[a] = v
+			return ""
+}
 # remember to make sure you function takes the parameters post and args
 static func register_function(id:StringName,function:Callable) -> void: f[id] = function
 # if you don't want any of my premade functions, you can remove them all with this
 static func clear_functions() -> void: f.clear()
 
-static var global_args := {}
-static func add_global_arg(id:StringName,arg) -> void: global_args[id] = arg
-static func from_code(code : String, args = {}):
-	args.merge(global_args)
-	var divide = code.find(SPLIT)
-	var pre = code.substr(0,divide)
+static func from_code(code : String, args : Dictionary = {}) -> String:
+	var divide : int = code.find(SPLIT)
+	if divide == -1:
+		return "%s" % maybe_get(code,args)
+	var pre : String = code.substr(0,divide)
 	divide += SPLITL
-	var post = code.substr(divide, code.length()-divide)
+	var post : String = code.substr(divide, code.length()-divide)
 	return f.get(pre,func(post,args):
 			return "ERROR: MISSING FUNCTION '%s'" % pre
 			).call(post,args)
