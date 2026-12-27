@@ -81,7 +81,7 @@ You may have noticed the periods in some of the localization keys, you can use t
 			"pause_menu" : {
 				"quit_to_main" : "Quit to Main Menu"
 			},
-			
+
 		},
 		"dialogue" : {
 			"tutorial" : {
@@ -436,20 +436,39 @@ You could do something like this:
 ## 
 <details><summary><h2>Localizer</h2></summary>
 
-A simple node that automatically updates the localization of nodes.
-It exports a dictionary where the keys are nodes and the values are PackedStringArrays.
+A simple node that automatically updates the localization of nodes, and an editor dock to make its use simpler.
 
-Let's say you have a button. You have localization for its "text" variable and for its "tooltip_text" variable.
-The id of the text localization is "ui.button" and the id of the tooltip_text localization is "ui.tooltip.button".
-Then you: 
+#### Using The Localizer Node Through the Editor Dock
 
--Add a Localizer node to the scene
+You will notice a button labeled "Localizer" on your editor, among buttons such as "Output", "Debugger", "Shader Editor", etc.
 
--Add the button as a key
+Once you press the Localizer button it will open the Localizer Dock, which will have a button to add a Localizer node if your scene doesn't have one (the Localizer node must be a child of the scene's root for it to be detected).
 
--Then you insert in the array "text", "ui.button", "tooltip_text" and "ui.tooltip.button" (it's always the name of a variable followed by a localization id)
+If you have a Localizer node, it will show a plus button, which you can press to add new localization targets (nodes). Once you add a node to the targets, it will show up in the dock, with spaces to set which property of the node will be getting localized and the localization's id.
 
--It is done (don't forget to press "Add Key/Value Pair")
+So, for example, you may have a NewGameButton node, which you target, and set the property to "text" and the localization id to "ui.main_menu.new_game". It doesn't end here though, you can actually localize multiple properties!
+
+By pressing the "Add Property" button, you will be able to have more properties be localized (such as have a button with both its "text" and "tooltip_text" properties localized!).
+
+If you don't want a property to be localize anymore, you can use the "Remove" button beside the property. Or if you want a node to no longer be localized, you can press the "Remove" below the node's name.
+
+![Localizer Dock Example Image](.localizer_dock_example.png)
+
+#### Using The Localizar Manually (unnecessary)
+
+	It exports a dictionary where the keys are nodes and the values are PackedStringArrays.
+
+	Let's say you have a button. You have localization for its "text" variable and for its "tooltip_text" variable.
+	The id of the text localization is "ui.button" and the id of the tooltip_text localization is "ui.tooltip.button".
+	Then you: 
+
+	-Add a Localizer node to the scene
+
+	-Add the button as a key
+
+	-Then you insert in the array "text", "ui.button", "tooltip_text" and "ui.tooltip.button" (it's always the name of a variable followed by a localization id)
+
+	-It is done (don't forget to press "Add Key/Value Pair")
 
 </details>
 
