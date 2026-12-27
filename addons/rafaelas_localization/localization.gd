@@ -6,7 +6,7 @@ class_name Localization
 # no static signals, so I have to do this:
 class Updater:
 	signal update()
-static var updater:=Updater.new()
+static var updater:Updater=Updater.new()
 static func connect_signal(function:Callable) -> void: updater.update.connect(function)
 static func emit_update() -> void:updater.update.emit()
 # this signal is emmited when the localization is loaded
@@ -79,7 +79,7 @@ static func load_csv(lid,string:String):
 static var loc_data := {}
 # you can set loc_data manually if you want,
 # but there's this function here below where you can just inform the folders you localization files are located 
-# and it will do it for you! (works with JSON and CSV files)
+# and it will do it for you! (works with JSON and CSV files) (for CSV files you can ignore the id_key and loc_key arguments)
 static func load_localization(lid : String,folders:=["res://localization/"],id_key:="id",loc_key:="loc") -> void: #lid = localization id / language id
 	loc_data.clear()
 	if USE_FALLBACK_SYSTEM and lid != FALLBACK_LANGUAGE_ID: _load_localization(FALLBACK_LANGUAGE_ID,folders,id_key,loc_key)
@@ -145,7 +145,6 @@ static func get_available_localizations(folders:Array[String]=["res://localizati
 						if !lname == name_key:
 							r[id] = lname
 					else: r[id] = lname
-			
 	return r
 
 #hope you don't ever have to modify the 2 functions below (get_leng and post_split), they are hell
@@ -214,23 +213,26 @@ static func post_split(text:String) -> PackedStringArray:
 static func recursive_get(id : String, dict):
 	var v = dict
 	for i in id.split("."):
-		v = v.get(i)
+		var typev : int = typeof(v)
+		v = v.get(int(i) if typev >= TYPE_ARRAY and typev <= TYPE_PACKED_VECTOR4_ARRAY else i)
 		if v == null: return id
 	return v
 static func recursive_set(id, dict, val) -> void:
 	var v = dict
 	var s = id
 	if s is String or s is StringName: s = s.split(".")
-	var ls = s[s.size()-1]
+	var ls = s.size()-1
+	var i : int = 0
 	for k in s:
-		if k == ls: 
-			v[ls] = val
+		if i == ls: 
+			v[k] = val
 		else:
 			var nv = v.get(k)
 			if nv == null:
 				nv = {}
 				v[k] = nv
 			v = nv
+		i+=1
 static func recursive_has(id : String, dict):
 	var v = dict
 	for i in id.split("."):
@@ -306,6 +308,14 @@ static var f : Dictionary[StringName,Callable]= {
 			var x2 := x[0].split("=")
 			if x2.size() == 2: return "[%s=%s]%s[/%s]" % [x2[0],maybe_get(x2[1],args),x[1],x2[0]]
 			return "[%s]%s[/%s]" % [x[0],x[1],x[0]],
+		"b" : func(post:String,args:Dictionary):
+			return "[b]%s[/b]" % maybe_get(post,args),
+		"i" : func(post:String,args:Dictionary):
+			return "[i]%s[/i]" % maybe_get(post,args),
+		"u" : func(post:String,args:Dictionary):
+			return "[u]%s[/u]" % maybe_get(post,args),
+		"s" : func(post:String,args:Dictionary):
+			return "[s]%s[/s]" % maybe_get(post,args),
 		"cap" : func(post:String,args:Dictionary):
 			return process_text(maybe_get(post,args),args).capitalize(),
 		"compare" : func(post:String,args:Dictionary):
@@ -332,7 +342,7 @@ static var f : Dictionary[StringName,Callable]= {
 		"has" : func(post:String,args:Dictionary):
 			var x := post_split(post)
 			if recursive_has(maybe_get(x[0],args),args): return x[1]
-			return x[2] if x.size() == 3 else "",
+			return x[2] if x.size() == 3 else "",	
 		"loc" : func(post:String,args:Dictionary):
 			return localize(maybe_get(post,args),args),
 		"locarr": func(post:String,args:Dictionary):
@@ -379,7 +389,7 @@ static var f : Dictionary[StringName,Callable]= {
 		"quote" : func(post:String,args:Dictionary):
 			return "\"%s\"" % post,
 		"random" : func(post:String,args:Dictionary):
-			var x = Localization.post_split(post)
+			var x = post_split(post)
 			return Array(x).pick_random(),
 		"range" : func(post:String,args:Dictionary):
 			var x := post_split(post)
@@ -426,11 +436,9 @@ static func clear_functions() -> void: f.clear()
 
 static func from_code(code : String, args : Dictionary = {}) -> String:
 	var divide : int = code.find(SPLIT)
-	if divide == -1:
-		return "%s" % maybe_get(code,args)
+	if divide == -1: return "%s" % maybe_get(code,args)
 	var pre : String = code.substr(0,divide)
 	divide += SPLITL
 	var post : String = code.substr(divide, code.length()-divide)
-	return f.get(pre,func(post,args):
-			return "ERROR: MISSING FUNCTION '%s'" % pre
-			).call(post,args)
+	assert(f.has(pre),"ERROR: MISSING FUNCTION '%s'" % pre)
+	return f[pre].call(post,args)

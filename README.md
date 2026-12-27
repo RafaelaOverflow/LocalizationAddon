@@ -16,9 +16,10 @@ You can set the localization data manually
 
 	Localization.loc_data = {localization data inside here}
 
-Or use the very handy Localization.load_localization method! (to use it you must store your Localization as files in the JSON format (they don't need to end in ".json" though))
+Or use the very handy Localization.load_localization method! It works for both JSON and CSV files!
 
 	Localization.load_localization(language id, array of folders where localization is located (default = ["res://localization/"]))
+<details><summary><h4>JSON</h4></summary> 
 By default it will expect a format like this:
 
 	{
@@ -50,6 +51,47 @@ Then you should:
 
 	Localization.load_localization("",\[localization folder of the language you want\],"","")
 </details>
+<details><summary><h4>CSV</h4></summary> 
+By default it will expect a format like this:
+
+	| keys                | en        | pt            |
+	|---------------------|-----------|---------------|
+	| name                | English   | Português     |
+
+Important to note that, different from the JSON, it doesn't matter what you put in the loc_key parameter of the load_localization function, since the first line will always be used for the language ids. You are still able to change the name_key parameter in the get_available_localization functions though.
+
+An example:
+
+	| keys                       | en                          | pt                                |
+	|----------------------------|-----------------------------|-----------------------------------|
+	| name                       | English                     | Português                         |
+	| ui.main_menu.new_game      | New Game                    | Novo Jogo                         |
+	| ui.main_menu.load_game     | Load Game                   | Carregar Jogo                     |
+	| ui.pause_menu.quit_to_main | Quit to Main Menu           | Voltar ao Menu Principal          |
+	| dialogue.tutorial.0        | Hi! You can press A to Jump | Oi! Tu podes apertar A para pular |
+
+You may have noticed the periods in some of the localization keys, you can use those to insert them into dictionaries when it gets loaded. The way loc_data would end up with the aforementioned example would be (assuming English is the selected language):
+
+	{
+		"ui" : {
+			"main_menu" : {
+				"new_game" : "New Game",
+				"load_game" : "Load Game"
+			},
+			"pause_menu" : {
+				"quit_to_main" : "Quit to Main Menu"
+			},
+			
+		},
+		"dialogue" : {
+			"tutorial" : {
+				"0" : "Hi! You can press A to Jump"
+			}
+		}
+	}
+
+</details>
+</details>
 <details><summary><h3>Localization.localize</h3></summary>
 
 Here is where the magic happens.
@@ -65,7 +107,7 @@ Let's say your localization data is like this:
 
 	{
 		"nothing":"nothing"
-		"show_number":"{{%::number}}",
+		"show_number":"{{$number}}",
 		"animal":"{{locmap::animal_map::animal}}"
 		"animal_map":{
 			"cow":"cow",
@@ -124,21 +166,36 @@ Here are the functions that come with the addon:
 This always returns an empty string ("")
 So you can use it to write comments on the text:
 
-	"test blah blah blah {{#::nobody will be able to see this}}" -> "test blah blah blah"
+	"test blah blah {{#::nobody will be able to see this}}blah" -> "test blah blah blah"
+	"Hi! Press A to jump!{{#::TODO: make tutorial dialogue more subtle}}" -> "Hi! Press A to jump!"
 
 #### %
 
 	args = {"value":5.5}
-	"{{%::value}}" -> "%s" % value -> "5.5"
-	"{{%::value::%d}}" -> "%d" % value -> "5"
+	"{{%::$value}}" -> "%s" % value -> "5.5" (you can do {{$value}} for the same result)
+	"{{%::$value::%d}}" -> "%d" % value -> "5"
 
 #### bbcode
 (Remember to enable BBCode on the RichTextLabel)
 
-	"{{bbcode::b::test}}" -> "[b]test[/b]"
+	"{{bbcode::b::test}}" -> "[b]test[/b]" (same result as using {{b::test}})
 	"{{bbcode::color=red::test}}" -> "[color=red]test[/color]"
 	args = {"size":30}
 	"{{bbcode::font_size=$size::test}}" -> "[font_size=30]test[/font_size]"
+#### b, i, u and s
+
+b makes text **bold**
+
+	"{{b::text}}" -> "[b]text[/b]"
+i makes text *italic*
+
+	"{{i::text}}" -> "[i]text[/i]"
+u makes text <u>underlined</u>
+
+	"{{u::text}}" -> "[u]text[/u]"
+s makes text ~~strikethrough~~
+
+	"{{s::text}}" -> "[s]text[/s]"
 
 #### cap
 Capitalizes
@@ -148,26 +205,36 @@ Capitalizes
 #### compare
 
 	args = {"value":5}
-	"{{compare::value::==::5::Yes::No}}" -> "Yes"
-	"{{compare::value::==::6::Yes::No}}" -> "No"
-	"{{compare::value::!=::5::Yes::No}}" -> "No"
-	"{{compare::value::!=::6::Yes::No}}" -> "Yes"
-	"{{compare::value::>=::5::Yes::No}}" -> "Yes"
-	"{{compare::value::>=::6::Yes::No}}" -> "No"
-	"{{compare::value::>::5::Yes::No}}" -> "No"
-	"{{compare::value::>::4::Yes::No}}" -> "Yes"
-	"{{compare::value::<=::5::Yes::No}}" -> "Yes"
-	"{{compare::value::<=::4::Yes::No}}" -> "No"
-	"{{compare::value::<::5::Yes::No}}" -> "No"
-	"{{compare::value::<::6::Yes::No}}" -> "Yes"
+	"{{compare::$value::==::5::Yes::No}}" -> "Yes"
+	"{{compare::$value::==::6::Yes::No}}" -> "No"
+	"{{compare::$value::!=::5::Yes::No}}" -> "No"
+	"{{compare::$value::!=::6::Yes::No}}" -> "Yes"
+	"{{compare::$value::>=::5::Yes::No}}" -> "Yes"
+	"{{compare::$value::>=::6::Yes::No}}" -> "No"
+	"{{compare::$value::>::5::Yes::No}}" -> "No"
+	"{{compare::$value::>::4::Yes::No}}" -> "Yes"
+	"{{compare::$value::<=::5::Yes::No}}" -> "Yes"
+	"{{compare::$value::<=::4::Yes::No}}" -> "No"
+	"{{compare::$value::<::5::Yes::No}}" -> "No"
+	"{{compare::$value::<::6::Yes::No}}" -> "Yes"
 
 #### if
+
 	args = {"value":true}
-	"{{if::value::Yes}}" -> "Yes"
-	"{{if::value::Yes::No}}" -> "Yes"
+	"{{if::$value::Yes}}" -> "Yes"
+	"{{if::$value::Yes::No}}" -> "Yes"
 	args = {"value":false}
-	"{{if::value::Yes}}" -> ""
-	"{{if::value::Yes::No}}" -> "No"
+	"{{if::$value::Yes}}" -> ""
+	"{{if::$value::Yes::No}}" -> "No"
+
+#### has
+
+	args = {"dict":{"value":67}}
+	"{{has::dict.value::Yes}}" -> "Yes"
+	"{{has::dict.value::Yes::No}}" -> "Yes"
+	args = {"dict":{"not_the_value":67}}
+	"{{has::dict.value::Yes}}" -> ""
+	"{{has::dict.value::Yes::No}}" -> "No"
 
 #### loc
 
@@ -193,10 +260,7 @@ Capitalizes
 		}
 	}
 	args = {"animal":"cow"}
-	"{{locmap::animal_map::animal}}" -> localizes animal_map.cow -> "The Cow"
-
-#### !locmap
-
+	"{{locmap::animal_map::$animal}}" -> localizes animal_map.cow -> "The Cow"
 	loc_data = {
 		"cow":{
 			"sound":"moo"
@@ -206,10 +270,7 @@ Capitalizes
 		}
 	}
 	args = {"animal":"cow"}
-	"{{!locmap::sound::animal}}" -> localizes cow.sound -> "moo"
-
-#### locmap!
-
+	"{{locmap::$animal::sound}}" -> localizes cow.sound -> "moo"
 	loc_data = {
 		"animal_map" : {
 			"cow":{
@@ -221,12 +282,12 @@ Capitalizes
 		}
 	}
 	args = {"animal":"cow"}
-	"{{!locmap::animal_map::animal::sound}}" -> localizes animal_map.cow.sound -> "moo"
+	"{{locmap::animal_map::$animal::sound}}" -> localizes animal_map.cow.sound -> "moo"
 
 #### locarr
 
 	loc_data = {
-		"person_desc": "Name: {{%::person.name}} | Age: {{%::person.age}}" 
+		"person_desc": "Name: {{$person.name}} | Age: {{$person.age}}" 
 	}
 	args = {
 		"people" = [
@@ -234,12 +295,12 @@ Capitalizes
 			{"name":"Rafaela","age":22}
 		]
 	}
-	"{{locarr::person_desc::people::person::\n}}" -> "Name: John | Age: 20\nName: Rafaela | Age: 22"
+	"{{locarr::person_desc::$people::person::\n}}" -> "Name: John | Age: 20\nName: Rafaela | Age: 22"
 
 #### locdict
 
 	loc_data = {
-		"person_desc": "Name: {{%::name}} | Age: {{%::age}}" 
+		"person_desc": "Name: {{$name}} | Age: {{$age}}" 
 	}
 	args = {
 		"people" = {
@@ -247,12 +308,12 @@ Capitalizes
 			"Rafaela":22
 		}
 	}
-	"{{locdict::person_desc::people::name::age::\n}}" -> "Name: John | Age: 20\nName: Rafaela | Age: 22"
+	"{{locdict::person_desc::$people::name::age::\n}}" -> "Name: John | Age: 20\nName: Rafaela | Age: 22"
 
 #### map
 
 	args = {"animal":"cow"}
-	"{{map::animal::cow==moo::chicken==noise chicken makes}}" -> "moo"
+	"{{map::$animal::cow--moo::chicken--noise chicken makes}}" -> "moo"
 
 #### quote
 
@@ -265,13 +326,23 @@ Capitalizes
 #### range
 
 	args = {"value":50}
-	"{{range::value::20--A::40--B::50--C::60--D::E}}" -> "C"
+	"{{range::$value::20--A::40--B::50--C::60--D::E}}" -> "C"
 	args = {"value":51}
-	"{{range::value::20--A::40--B::50--C::60--D::E}}" -> "D"
+	"{{range::$value::20--A::40--B::50--C::60--D::E}}" -> "D"
 	args = {"value":61}
-	"{{range::value::20--A::40--B::50--C::60--D::E}}" -> "E"
+	"{{range::$value::20--A::40--B::50--C::60--D::E}}" -> "E"
 	args = {"value":0}
-	"{{range::value::20--A::40--B::50--C::60--D::E}}" -> "A"
+	"{{range::$value::20--A::40--B::50--C::60--D::E}}" -> "A"
+
+#### arg
+
+Potentially one of the most powerful text functions, though it doesn't affect the text directly, instead it adds (or replaces) values to the arguments dictionary which can then be used by other text functions. Example:
+
+	args = {"amount":5}
+	"{{arg::plural::{{map::$amount::1--false::true}}}}There {{if::$plural::were::was}} {{$amount}} car{{if::$plural::s}} sold." -> "There were 5 cars."
+	args = {"amount":1}
+	"{{arg::plural::{{map::$amount::1--false::true}}}}There {{if::$plural::were::was}} {{$amount}} car{{if::$plural::s}} sold." -> "There was 1 car."
+
 </details>
 <details><summary><h3>Adding Custom Functions</h3></summary>
 
@@ -321,6 +392,7 @@ Okay, but what if sometimes I want to get the value from an argument and sometim
 	Localization.process_text("{{pitimes::5}}") -> "15.708"
 	Localization.process_text("{{pitimes::$value}}",{"value":5}) -> "15.708"
 	Localization.process_text("{{pitimes::$test.value}}",{"test":{"value":5}}) -> "15.708"
+(It is recommended to always use maybe_get instead of recursive_get for your function, for the sake of standardization)
 
 #### POST SPLITTING
 
@@ -389,7 +461,7 @@ I can see a few reasons:
 
 -The "text function feature"
 
--You can organize your localization data with sub dictionaries, example:
+-If you use JSON, you can organize your localization data with sub dictionaries, example:
 
 	{
 		"ui":{
@@ -414,7 +486,7 @@ I can see a few reasons:
 	In this case, this: Localization.localize("ui.main_menu.button.new_game")
 	Would return: "New Game"
 
--If you prefer using JSON files, this Addon was made with JSON in mind! However, if you don't want to use JSON, you will have to make your own function to load the localization data (because Localization.load_localization expects files to be in a JSON format), more info about this on the "Loading Localization Data" section!
+-If you prefer using JSON files, this Addon was initially made with JSON in mind! However, it now also fully supports CSV! If using any other format, you will have to make your own function to load the localization data (because Localization.load_localization expects files to be in either a JSON or a CSV format), more info about this on the "Loading Localization Data" section!
 
 
 </details>
@@ -423,5 +495,3 @@ I can see a few reasons:
 
 <br>
 <br>
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/E1E4Y5I7B)
